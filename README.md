@@ -399,6 +399,9 @@ Acesse `http://192.168.64.2:8080` e faça login com usuário `admin` e a senha o
 Para rodar o dbt diretamente pelo terminal e visualizar a documentação:
 
 ```bash
+# Ativar o ambiente virtual (obrigatório)
+source ~/DataInadBR/venv/bin/activate
+
 cd ~/DataInadBR/inadimplencia_dbt
 
 # Executar os modelos (materializa Silver e Gold)
@@ -409,7 +412,7 @@ dbt test
 
 # Gerar e servir a documentação com lineage graph
 dbt docs generate
-dbt docs serve --port 8082
+dbt docs serve --host 0.0.0.0 --port 8082
 ```
 
 Acesse `http://192.168.64.2:8082` no navegador do host para ver a documentação e o grafo de linhagem.
