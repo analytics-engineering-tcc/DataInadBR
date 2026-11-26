@@ -434,10 +434,10 @@ Para conectar o DBeaver (ou outro cliente SQL) do computador host ao PostgreSQL 
 
 ```bash
 # Liberar o PostgreSQL para aceitar conexões de qualquer IP
-sudo sed -i "s/#listen_addresses = 'localhost'/listen_addresses = '*'/" /etc/postgresql/15/main/postgresql.conf
+sudo sed -i "s/#listen_addresses = 'localhost'/listen_addresses = '*'/" /etc/postgresql/18/main/postgresql.conf
 
 # Adicionar regra de autenticação para conexões externas
-echo "host    all    all    0.0.0.0/0    md5" | sudo tee -a /etc/postgresql/15/main/pg_hba.conf
+echo "host    all    all    0.0.0.0/0    md5" | sudo tee -a /etc/postgresql/18/main/pg_hba.conf
 
 # Definir senha do usuário tcc (necessário para autenticação md5)
 sudo -u postgres psql -c "ALTER USER tcc PASSWORD 'tcc123';"
