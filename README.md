@@ -256,6 +256,18 @@ Acesse `http://localhost:8081` no navegador.
 
 7 testes `not_null` configurados em `schema.yml` validando campos críticos (`data_ref`, `valor`, `serie`).
 
+### Documentação e Lineage Graph
+
+O dbt gera documentação automática com um grafo de linhagem que mostra as dependências entre sources, models e testes:
+
+```bash
+cd inadimplencia_dbt
+dbt docs generate
+dbt docs serve --port 8082
+```
+
+Acesse `http://localhost:8082` no navegador. Clique no ícone de lineage graph (canto inferior direito) para visualizar o fluxo completo: Sources (Bronze) → Silver (3 views) → Gold (2 tabelas).
+
 ---
 
 ## Dashboard
@@ -353,19 +365,15 @@ Se não estiver ativo:
 sudo systemctl start postgresql
 ```
 
-#### 5. Criar pasta de dados (se necessário)
-
-```bash
-mkdir -p data/bronze
-```
-
-#### 6. Iniciar o Airflow
+#### 5. Iniciar o Airflow
 
 ```bash
 airflow standalone
 ```
 
-#### 7. Obter a senha do Airflow
+Aguarde até aparecer a mensagem "Airflow is ready" no terminal.
+
+#### 6. Obter a senha do Airflow
 
 Em outro terminal SSH (`ssh tcc@192.168.64.2`):
 
@@ -373,18 +381,38 @@ Em outro terminal SSH (`ssh tcc@192.168.64.2`):
 cat ~/airflow/simple_auth_manager_passwords.json.generated
 ```
 
-#### 8. Acessar o Airflow no navegador (do host)
+#### 7. Acessar o Airflow no navegador (do host)
 
 Acesse `http://192.168.64.2:8080` e faça login com usuário `admin` e a senha obtida no passo anterior.
 
-#### 9. Executar o pipeline
+#### 8. Executar o pipeline
 
 1. Despause a DAG **coleta_bronze** (toggle à esquerda do nome)
 2. Clique em **▶ Acionar** para disparar a coleta
-3. Aguarde todas as 4 tarefas ficarem verdes (≈ 3-5 minutos)
+3. Aguarde todas as 4 tarefas ficarem verdes (aproximadamente 3-5 minutos)
 4. Despause a DAG **transformacao_dbt**
 5. Clique em **▶ Acionar** para disparar a transformação
 6. Aguarde as 3 tarefas ficarem verdes (dbt run → dbt test → exportar JSON)
+
+#### 9. Executar o dbt manualmente (opcional)
+
+Para rodar o dbt diretamente pelo terminal e visualizar a documentação:
+
+```bash
+cd ~/DataInadBR/inadimplencia_dbt
+
+# Executar os modelos (materializa Silver e Gold)
+dbt run
+
+# Executar os 7 testes de qualidade
+dbt test
+
+# Gerar e servir a documentação com lineage graph
+dbt docs generate
+dbt docs serve --port 8082
+```
+
+Acesse `http://192.168.64.2:8082` no navegador do host para ver a documentação e o grafo de linhagem.
 
 #### 10. Visualizar o dashboard
 
@@ -397,9 +425,44 @@ python3 -m http.server 8081
 
 Acesse `http://192.168.64.2:8081` no navegador do host.
 
-> **Resumo de portas na VM:**
-> - `8080` — Airflow (interface web)
-> - `8081` — Dashboard (visualização dos dados)
+#### 11. Acessar o banco de dados externamente (DBeaver)
+
+Para conectar o DBeaver (ou outro cliente SQL) do computador host ao PostgreSQL da VM, é necessário liberar conexões externas:
+
+```bash
+# Liberar o PostgreSQL para aceitar conexões de qualquer IP
+sudo sed -i "s/#listen_addresses = 'localhost'/listen_addresses = '*'/" /etc/postgresql/15/main/postgresql.conf
+
+# Adicionar regra de autenticação para conexões externas
+echo "host    all    all    0.0.0.0/0    md5" | sudo tee -a /etc/postgresql/15/main/pg_hba.conf
+
+# Definir senha do usuário tcc (necessário para autenticação md5)
+sudo -u postgres psql -c "ALTER USER tcc PASSWORD 'tcc123';"
+
+# Reiniciar o PostgreSQL para aplicar as alterações
+sudo systemctl restart postgresql
+```
+
+No DBeaver, crie uma nova conexão PostgreSQL com:
+
+| Campo | Valor |
+|-------|-------|
+| Host | `192.168.64.2` (IP da VM) |
+| Port | `5432` |
+| Database | `inadimplencia` |
+| Username | `tcc` |
+| Password | `tcc123` |
+
+Após conectar, expanda os schemas `bronze`, `silver` e `gold` para visualizar as tabelas e views criadas pelo pipeline.
+
+#### Resumo de portas na VM
+
+| Porta | Serviço | URL no host |
+|-------|---------|-------------|
+| `5432` | PostgreSQL | DBeaver → `192.168.64.2:5432` |
+| `8080` | Apache Airflow | `http://192.168.64.2:8080` |
+| `8081` | Dashboard | `http://192.168.64.2:8081` |
+| `8082` | dbt docs | `http://192.168.64.2:8082` |
 
 ---
 
